@@ -90,7 +90,7 @@ async fn arbitrary_object_user_sync_never_publishes_ready() {
 }
 
 #[tokio::test]
-async fn unknown_collection_alongside_snapshot_invalidates_before_ready() {
+async fn an_unknown_collection_beside_the_snapshot_still_connects() {
     let (listener, url) = bind().await;
     let server = tokio::spawn(async move {
         let mut socket = accept(listener).await;
@@ -100,21 +100,25 @@ async fn unknown_collection_alongside_snapshot_invalidates_before_ready() {
         let _sync = next_text(&mut socket).await;
         send_text(
             &mut socket,
-            r#"a[{"i":2,"s":200,"d":{"users":[],"contractGroups":[],"futureEntities":[]}}]"#,
+            r#"a[{"i":2,"s":200,"d":{"users":[],"contractGroups":[],"futureEntities":[{}]}}]"#,
         )
         .await;
+        let _open = socket.next().await;
     });
     let client = authenticated_client(&url, "access", None);
+    let mut connection = connect(&client, SocketKind::User, RealtimeConfig::default()).await;
+
+    let bootstrap = connection
+        .recv_event()
+        .await
+        .map(RealtimeEvent::into_payload);
 
     assert!(matches!(
-        client
-            .connect_realtime(SocketKind::User, RealtimeConfig::default())
-            .await,
-        Err(RealtimeError::ResyncRequired {
-            reason: ResyncReason::UnsupportedEvent,
-            ..
-        })
+        &bootstrap,
+        Some(RealtimeEventPayload::User(UserStreamEvent::Bootstrap(bootstrap)))
+            if bootstrap.entities().iter().any(|batch| batch.entity_type() == "futureEntities")
     ));
+    drop(connection);
     join(server).await;
 }
 

@@ -171,6 +171,26 @@ fn a_sign_in_statistics_delta_leaves_the_stream_continuous() {
 }
 
 #[test]
+fn only_an_unknown_operation_on_a_modelled_family_loses_continuity() {
+    let requires_resync = |delta: &str| match decode::properties(Some(&raw(delta))) {
+        Ok(event) => crate::realtime::RealtimeEventPayload::User(event).requires_resync(),
+        Err(error) => panic!("the delta must decode: {error:?}"),
+    };
+    let order = r#""entity":{"id":10,"accountId":20,"contractId":30,
+        "timestamp":"2026-08-21T00:00:00Z","action":"Buy","ordStatus":"Working","admin":false}"#;
+
+    assert!(!requires_resync(
+        r#"{"entityType":"cashBalanceLog","eventType":"Created","entity":{"id":1}}"#
+    ));
+    assert!(!requires_resync(&format!(
+        r#"{{"entityType":"order","eventType":"Updated",{order}}}"#
+    )));
+    assert!(requires_resync(&format!(
+        r#"{{"entityType":"order","eventType":"FutureMutation",{order}}}"#
+    )));
+}
+
+#[test]
 fn props_events_above_the_former_fixed_cap_decode_fully() {
     let events = (0..4_100)
         .map(|index| format!(r#"{{"entityType":"future{index}","eventType":"F","entity":{{}}}}"#))

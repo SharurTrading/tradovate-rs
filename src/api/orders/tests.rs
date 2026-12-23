@@ -62,7 +62,7 @@ fn wire_marks_automated_orders_explicitly() {
 }
 
 #[test]
-fn stop_builder_translates_to_the_current_price_wire_field() {
+fn a_stop_sends_its_trigger_as_stop_price() {
     let trigger = Decimal::from_str("4999.75").unwrap_or_else(|error| panic!("{error}"));
     let order = base_builder()
         .order_type(OrderType::Stop)
@@ -71,8 +71,8 @@ fn stop_builder_translates_to_the_current_price_wire_field() {
         .unwrap_or_else(|error| panic!("{error}"));
     let encoded = serde_json::to_string(&PlaceOrderWire::from(&order))
         .unwrap_or_else(|error| panic!("{error}"));
-    assert!(encoded.contains(r#""price":4999.75"#));
-    assert!(!encoded.contains("stopPrice"));
+    assert!(encoded.contains(r#""stopPrice":4999.75"#));
+    assert!(!encoded.contains(r#""price""#));
 }
 
 #[test]

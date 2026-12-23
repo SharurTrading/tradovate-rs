@@ -49,7 +49,6 @@ pub(super) struct PlaceOcoWire<'a> {
 
 impl<'a> From<&'a PlaceOco> for PlaceOcoWire<'a> {
     fn from(request: &'a PlaceOco) -> Self {
-        let (price, stop_price) = advanced_primary_prices(&request.primary);
         Self {
             account_id: request.primary.account_id,
             cl_ord_id: request
@@ -61,8 +60,8 @@ impl<'a> From<&'a PlaceOco> for PlaceOcoWire<'a> {
             symbol: request.primary.symbol.as_str(),
             order_qty: request.primary.quantity,
             order_type: request.primary.order_type,
-            price,
-            stop_price,
+            price: request.primary.price,
+            stop_price: request.primary.stop_price,
             time_in_force: request.primary.time_in_force,
             expire_time: request.primary.expire_time,
             activation_time: request.activation_time,
@@ -111,7 +110,6 @@ pub(super) struct PlaceOsoWire<'a> {
 
 impl<'a> From<&'a PlaceOso> for PlaceOsoWire<'a> {
     fn from(request: &'a PlaceOso) -> Self {
-        let (price, stop_price) = advanced_primary_prices(&request.primary);
         Self {
             account_id: request.primary.account_id,
             cl_ord_id: request
@@ -123,8 +121,8 @@ impl<'a> From<&'a PlaceOso> for PlaceOsoWire<'a> {
             symbol: request.primary.symbol.as_str(),
             order_qty: request.primary.quantity,
             order_type: request.primary.order_type,
-            price,
-            stop_price,
+            price: request.primary.price,
+            stop_price: request.primary.stop_price,
             time_in_force: request.primary.time_in_force,
             expire_time: request.primary.expire_time,
             activation_time: request.activation_time,
@@ -246,16 +244,6 @@ impl DocumentedMutationResponse for OsoResponse {
             || self.order_id.is_some()
             || self.oso1_id.is_some()
             || self.oso2_id.is_some()
-    }
-}
-
-fn advanced_primary_prices(
-    order: &crate::api::orders::PlaceOrder,
-) -> (Option<Decimal>, Option<Decimal>) {
-    if matches!(order.order_type, OrderType::Stop) {
-        (order.stop_price, None)
-    } else {
-        (order.price, order.stop_price)
     }
 }
 

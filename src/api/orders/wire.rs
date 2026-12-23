@@ -45,15 +45,6 @@ pub(super) struct PlaceOrderWire<'a> {
 
 impl<'a> From<&'a PlaceOrder> for PlaceOrderWire<'a> {
     fn from(order: &'a PlaceOrder) -> Self {
-        // Current Partner place-order documentation (pinned 2026-08-21)
-        // explicitly puts a single Stop trigger in `price`. Preserve the
-        // compatible builder's `stop_price` input while translating only at
-        // the provider boundary.
-        let (price, stop_price) = if matches!(order.order_type, OrderType::Stop) {
-            (order.stop_price, None)
-        } else {
-            (order.price, order.stop_price)
-        };
         Self {
             account_id: order.account_id,
             symbol: order.symbol.as_str(),
@@ -61,8 +52,8 @@ impl<'a> From<&'a PlaceOrder> for PlaceOrderWire<'a> {
             action: order.side,
             order_qty: order.quantity,
             order_type: order.order_type,
-            price,
-            stop_price,
+            price: order.price,
+            stop_price: order.stop_price,
             time_in_force: order.time_in_force,
             expire_time: order.expire_time,
             text: order.text.as_ref().map(super::OrderText::as_str),

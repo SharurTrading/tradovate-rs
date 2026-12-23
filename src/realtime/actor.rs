@@ -203,12 +203,6 @@ impl Actor {
                 super::bounded::with_limit(self.config.collection_entries_limit(), || {
                     decode::bootstrap(&bootstrap)
                 })?;
-            if payload.requires_resync() {
-                return Err(RealtimeError::ResyncRequired {
-                    connection_id: self.connection_id,
-                    reason: ResyncReason::UnsupportedEvent,
-                });
-            }
             self.events.publish(payload);
         }
         for message in staged {

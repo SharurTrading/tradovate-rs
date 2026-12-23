@@ -12,7 +12,7 @@ use jiff::Timestamp;
 
 use super::{
     ClientOrderId, CustomTag50, Decimal, Error, OrderSide, OrderText, OrderType, PlaceOrder,
-    TimeInForce,
+    TimeInForce, validate_prices,
 };
 use crate::{
     OrderId,
@@ -48,7 +48,7 @@ impl AttachedOrder {
     ///
     /// Returns [`Error::InvalidRequest`] when `price` is not positive.
     pub fn limit(action: OrderSide, price: Decimal) -> Result<Self, Error> {
-        validate_advanced_prices(OrderType::Limit, Some(price), None)?;
+        validate_prices(OrderType::Limit, Some(price), None)?;
         Ok(Self::from_parts(
             action,
             OrderType::Limit,
@@ -59,20 +59,19 @@ impl AttachedOrder {
 
     /// Creates an attached stop order.
     ///
-    /// The current Partner OCO/OSO pages explicitly encode a stop trigger in
-    /// the wire `price` field, unlike the standalone order schema's
-    /// `stopPrice` convention.
+    /// The trigger is sent as `stopPrice`. The Partner OCO/OSO pages show it in
+    /// `price`, but the venue refuses that field for a stop.
     ///
     /// # Errors
     ///
     /// Returns [`Error::InvalidRequest`] when `trigger_price` is not positive.
     pub fn stop(action: OrderSide, trigger_price: Decimal) -> Result<Self, Error> {
-        validate_advanced_prices(OrderType::Stop, Some(trigger_price), None)?;
+        validate_prices(OrderType::Stop, None, Some(trigger_price))?;
         Ok(Self::from_parts(
             action,
             OrderType::Stop,
-            Some(trigger_price),
             None,
+            Some(trigger_price),
         ))
     }
 
@@ -87,7 +86,7 @@ impl AttachedOrder {
         limit_price: Decimal,
         stop_price: Decimal,
     ) -> Result<Self, Error> {
-        validate_advanced_prices(OrderType::StopLimit, Some(limit_price), Some(stop_price))?;
+        validate_prices(OrderType::StopLimit, Some(limit_price), Some(stop_price))?;
         Ok(Self::from_parts(
             action,
             OrderType::StopLimit,
@@ -312,34 +311,6 @@ impl OsoPlacement {
     #[must_use]
     pub const fn second_bracket_id(self) -> Option<Oso2Id> {
         self.second_bracket
-    }
-}
-
-fn validate_advanced_prices(
-    order_type: OrderType,
-    price: Option<Decimal>,
-    stop_price: Option<Decimal>,
-) -> Result<(), Error> {
-    if price.is_some_and(|value| value <= Decimal::ZERO)
-        || stop_price.is_some_and(|value| value <= Decimal::ZERO)
-    {
-        return Err(Error::InvalidRequest {
-            field: "price",
-            reason: "prices must be positive",
-        });
-    }
-    let valid = match order_type {
-        OrderType::Market => price.is_none() && stop_price.is_none(),
-        OrderType::Limit | OrderType::Stop => price.is_some() && stop_price.is_none(),
-        OrderType::StopLimit => price.is_some() && stop_price.is_some(),
-    };
-    if valid {
-        Ok(())
-    } else {
-        Err(Error::InvalidRequest {
-            field: "price",
-            reason: "price fields do not match the current OCO/OSO order type",
-        })
     }
 }
 
