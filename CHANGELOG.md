@@ -9,6 +9,9 @@ This project is pre-release. No release entries have been published.
 
 ## 0.4.0 (unreleased)
 
+- Send `GET /auth/me` to the live REST host for the built-in demo endpoints. The
+  demo host now refuses it, for demo sessions too. All other demo operations stay
+  on the demo host.
 - Use Jiff 1.0.3 for provider timestamps. Callers who use the exposed Jiff types
   use Jiff 1.x. Request and response timestamp encodings stay the same.
 - Add `ClientBuilder::wall_clock` to supply the UTC source for authentication
