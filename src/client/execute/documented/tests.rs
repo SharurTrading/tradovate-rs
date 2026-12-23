@@ -101,8 +101,7 @@ async fn current_get_encodes_repeated_query_keys() {
             when.method(GET)
                 .path("/v1/fixture/current-query")
                 .header("authorization", "Bearer synthetic-access-token")
-                .query_param("ids", "11")
-                .query_param("ids", "12");
+                .query_param("ids", "11,12");
             then.status(200).json_body(json!({ "value": 13 }));
         })
         .await;

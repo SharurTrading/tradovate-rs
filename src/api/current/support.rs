@@ -15,7 +15,7 @@ use thiserror::Error;
 const MAX_QUERY_SOURCE_BYTES: usize = 20 * 1_024;
 const MAX_QUERY_VALUES: usize = 1_024;
 
-/// Internal repeated-key encoder for generated `OpenAPI` query structures.
+/// Internal encoder for generated `OpenAPI` query structures.
 pub(crate) trait CurrentQuery {
     fn encode_pairs(&self) -> Result<Vec<(&'static str, String)>, crate::Error>;
 }
@@ -26,12 +26,21 @@ pub(crate) trait CurrentRequest {
 }
 
 /// Appends one bounded form-style query value.
+///
+/// A further value of the same key joins the first one after a comma: the venue
+/// answers a repeated key with HTTP 404.
 pub(crate) fn push_query_value(
     pairs: &mut Vec<(&'static str, String)>,
     key: &'static str,
     value: &impl fmt::Display,
 ) -> Result<(), crate::Error> {
-    if pairs.len() >= MAX_QUERY_VALUES {
+    let values = pairs
+        .iter()
+        .try_fold(0_usize, |total, (_, value)| {
+            total.checked_add(value.split(',').count())
+        })
+        .unwrap_or(usize::MAX);
+    if values >= MAX_QUERY_VALUES {
         return Err(crate::Error::InvalidRequest {
             field: "query",
             reason: "contains too many values",
@@ -63,7 +72,13 @@ pub(crate) fn push_query_value(
             "query value could not be formatted"
         },
     })?;
-    pairs.push((key, encoded.value));
+    match pairs.last_mut() {
+        Some((held, values)) if *held == key => {
+            values.push(',');
+            values.push_str(&encoded.value);
+        }
+        _ => pairs.push((key, encoded.value)),
+    }
     Ok(())
 }
 
