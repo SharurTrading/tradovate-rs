@@ -76,6 +76,30 @@ impl ModifyOrder {
         ))
     }
 
+    /// Replaces an order with stop-market terms, triggered at `trigger_price`.
+    ///
+    /// The trigger is sent as `stopPrice`, the field the venue takes it in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidRequest`] when `trigger_price` is not positive.
+    pub fn stop(
+        order_id: OrderId,
+        quantity: OrderQuantity,
+        origin: OrderOrigin,
+        trigger_price: Decimal,
+    ) -> Result<Self, Error> {
+        validate_prices(OrderType::Stop, None, Some(trigger_price))?;
+        Ok(Self::from_parts(
+            order_id,
+            quantity,
+            origin,
+            OrderType::Stop,
+            None,
+            Some(trigger_price),
+        ))
+    }
+
     const fn from_parts(
         order_id: OrderId,
         order_qty: OrderQuantity,
@@ -221,5 +245,23 @@ mod tests {
                 .and_then(serde_json::Value::as_bool),
             Some(false)
         );
+    }
+
+    #[test]
+    fn a_moved_stop_sends_its_trigger_as_stop_price() {
+        let order_id = OrderId::new(11).unwrap_or_else(|error| panic!("{error}"));
+        let quantity = OrderQuantity::new(1).unwrap_or_else(|error| panic!("{error}"));
+        let trigger = "28518.25"
+            .parse::<Decimal>()
+            .unwrap_or_else(|error| panic!("{error}"));
+        let request = ModifyOrder::stop(order_id, quantity, OrderOrigin::Manual, trigger)
+            .unwrap_or_else(|error| panic!("{error}"));
+
+        let encoded = serde_json::to_string(&request).unwrap_or_else(|error| panic!("{error}"));
+
+        assert!(encoded.contains(r#""orderType":"Stop""#));
+        assert!(encoded.contains(r#""stopPrice":28518.25"#));
+        assert!(!encoded.contains(r#""price""#));
+        assert!(ModifyOrder::stop(order_id, quantity, OrderOrigin::Manual, Decimal::ZERO).is_err());
     }
 }

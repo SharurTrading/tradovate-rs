@@ -19,6 +19,7 @@ This project is pre-release. No release entries have been published.
   refuses it in `price`, which the Partner pages show, with HTTP 400.
 - Deliver an unknown user-entity family by name without a continuity gap. Every
   fill brings such rows, so the account stream was reported lost on each one.
+- Add `ModifyOrder::stop` to move a working stop's trigger in place.
 - Use Jiff 1.0.3 for provider timestamps. Callers who use the exposed Jiff types
   use Jiff 1.x. Request and response timestamp encodings stay the same.
 - Add `ClientBuilder::wall_clock` to supply the UTC source for authentication
