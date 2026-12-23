@@ -124,8 +124,11 @@ authorization/synchronization, and only then is the generation published as read
 
 `props.eventType` is typed as `Created`, `Updated`, `Deleted`, or bounded unknown
 metadata. Both one and many entity forms are accepted. An unknown entity family is
-represented only by its validated name and item count; its raw objects are discarded
-and recovery is required, preventing partial provider truth from entering a projection.
+represented only by its validated name and item count; its raw objects are discarded.
+It is not a continuity loss: the modelled families stay complete without it, and a
+replacement stream would carry the same family again. The venue adds such families
+without notice: every fill brings `cashBalanceLog` and `positionLog` rows. An unknown
+operation on a modelled family, and any malformed value, still requires recovery.
 The current user-management guide's `OtherEnvAdminAlertSignal` signature notification
 is decoded from its documented wrapper into the pinned typed `AdminAlertSignal`; these
 system/signature events remain safe even though the provider states they can bypass

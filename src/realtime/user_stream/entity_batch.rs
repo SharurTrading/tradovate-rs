@@ -27,7 +27,9 @@ macro_rules! entity_batches {
                 $(#[$docs])*
                 $variant(Box<[$entity]>),
             )+
-            /// A bounded future entity family whose raw values are not exposed.
+            /// An entity family this crate does not model, whose raw values are not
+            /// exposed. It is no continuity loss: the modelled families are complete
+            /// without it, and a replacement stream would carry it again.
             Unsupported {
                 /// Provider entity kind.
                 entity_type: ProviderCode,

@@ -17,6 +17,8 @@ This project is pre-release. No release entries have been published.
   unsupported event, so opening a second socket ended the first one's continuity.
 - Send a stop's trigger as `stopPrice` in single, OCO and OSO orders. The venue
   refuses it in `price`, which the Partner pages show, with HTTP 400.
+- Deliver an unknown user-entity family by name without a continuity gap. Every
+  fill brings such rows, so the account stream was reported lost on each one.
 - Use Jiff 1.0.3 for provider timestamps. Callers who use the exposed Jiff types
   use Jiff 1.x. Request and response timestamp encodings stay the same.
 - Add `ClientBuilder::wall_clock` to supply the UTC source for authentication

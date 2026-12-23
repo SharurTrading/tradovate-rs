@@ -167,24 +167,17 @@ impl RealtimeEventPayload {
     pub(super) fn requires_resync(&self) -> bool {
         match self {
             Self::DocumentationBlocked(_) | Self::Unsupported(_) => true,
-            Self::User(UserStreamEvent::Bootstrap(bootstrap)) => {
-                bootstrap.entities().iter().any(|batch| {
-                    matches!(
-                        batch,
-                        super::user_stream::UserEntityBatch::Unsupported { .. }
-                    )
-                })
-            }
             Self::User(UserStreamEvent::Properties(events)) => events.iter().any(|event| {
                 matches!(
                     event.event_type(),
                     super::user_stream::PropertyEventType::Unknown(_)
-                ) || matches!(
+                ) && !matches!(
                     event.entities(),
                     super::user_stream::UserEntityBatch::Unsupported { .. }
                 )
             }),
-            Self::ContinuityGap(_)
+            Self::User(UserStreamEvent::Bootstrap(_))
+            | Self::ContinuityGap(_)
             | Self::GenerationEnded(_)
             | Self::MarketData(_)
             | Self::Chart(_)
