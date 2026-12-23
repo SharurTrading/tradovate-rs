@@ -9,7 +9,7 @@ use crate::api::current::users::{
     ContractGroup, ContractMaturity, Currency, Exchange, ExecutionReport, Fill, FillFee, FillPair,
     MarginSnapshot, Order, OrderStrategy, OrderStrategyLink, OrderStrategyType, OrderVersion,
     Position, Product, Property, SpreadDefinition, User, UserAccountAutoLiq, UserPlugin,
-    UserPromoCode, UserProperty, UserReadStatus,
+    UserPromoCode, UserProperty, UserReadStatus, UserSessionStats,
 };
 
 use crate::realtime::ProviderCode;
@@ -127,6 +127,8 @@ entity_batches! {
     ContractGroups(ContractGroup) => "contractGroup",
     /// Order-strategy-type entities.
     OrderStrategyTypes(OrderStrategyType) => "orderStrategyType",
+    /// Sign-in statistics, pushed whenever a session of the user opens.
+    UserSessionStats(UserSessionStats) => "userSessionStats",
     /// Cross-environment administrator-alert signature events.
     OtherEnvironmentAdminAlertSignals(AdminAlertSignal) => "OtherEnvAdminAlertSignal",
 }
