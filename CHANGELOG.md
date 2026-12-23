@@ -15,6 +15,8 @@ This project is pre-release. No release entries have been published.
 - Decode the `userSessionStats` delta as `UserEntityBatch::UserSessionStats`. The
   venue pushes it whenever a session of the user opens; it was reported as an
   unsupported event, so opening a second socket ended the first one's continuity.
+- Send a stop's trigger as `stopPrice` in single, OCO and OSO orders. The venue
+  refuses it in `price`, which the Partner pages show, with HTTP 400.
 - Use Jiff 1.0.3 for provider timestamps. Callers who use the exposed Jiff types
   use Jiff 1.x. Request and response timestamp encodings stay the same.
 - Add `ClientBuilder::wall_clock` to supply the UTC source for authentication

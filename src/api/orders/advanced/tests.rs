@@ -34,7 +34,7 @@ fn primary(
 }
 
 #[test]
-fn advanced_stop_uses_the_current_documented_price_field() {
+fn a_linked_stop_sends_its_trigger_as_stop_price() {
     let trigger = "4100.25"
         .parse::<Decimal>()
         .unwrap_or_else(|error| panic!("{error}"));
@@ -46,9 +46,29 @@ fn advanced_stop_uses_the_current_documented_price_field() {
         .unwrap_or_else(|error| panic!("{error}"));
 
     let encoded = encoded.to_string();
-    assert!(encoded.contains(r#""price":4100.25"#));
-    assert!(!encoded.contains("stopPrice"));
+    assert_eq!(encoded.matches(r#""stopPrice":4100.25"#).count(), 1);
+    // The linked limit alone carries a price.
+    assert_eq!(encoded.matches(r#""price":4100.25"#).count(), 1);
     assert!(encoded.contains(r#""isAutomated":true"#));
+}
+
+#[test]
+fn an_attached_stop_sends_its_trigger_as_stop_price() {
+    let entry = "4100.25"
+        .parse::<Decimal>()
+        .unwrap_or_else(|error| panic!("{error}"));
+    let trigger = "4090.5"
+        .parse::<Decimal>()
+        .unwrap_or_else(|error| panic!("{error}"));
+    let stop =
+        AttachedOrder::stop(OrderSide::Sell, trigger).unwrap_or_else(|error| panic!("{error}"));
+    let request = PlaceOco::new(primary(OrderType::Limit, Some(entry), None), stop);
+
+    let encoded = serde_json::to_string(&wire::PlaceOcoWire::from(&request))
+        .unwrap_or_else(|error| panic!("{error}"));
+
+    assert!(encoded.contains(r#""stopPrice":4090.5"#));
+    assert!(!encoded.contains(r#""price":4090.5"#));
 }
 
 #[test]
