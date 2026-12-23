@@ -192,7 +192,10 @@ impl Client {
     pub(crate) fn endpoint_url(&self, endpoint: &'static str) -> String {
         format!(
             "{}{}",
-            self.endpoints.rest().as_str().trim_end_matches('/'),
+            self.endpoints
+                .rest_for(endpoint)
+                .as_str()
+                .trim_end_matches('/'),
             endpoint
         )
     }

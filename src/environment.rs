@@ -15,6 +15,7 @@ const DEMO_USER_WS: &str = "wss://demo.tradovateapi.com/v1/websocket";
 const LIVE_USER_WS: &str = "wss://live.tradovateapi.com/v1/websocket";
 const MARKET_DATA_WS: &str = "wss://md.tradovateapi.com/v1/websocket";
 const REPLAY_WS: &str = "wss://replay.tradovateapi.com/v1/websocket";
+const IDENTITY_ENDPOINT: &str = "/auth/me";
 
 /// A supported retail Tradovate environment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,6 +37,7 @@ impl Environment {
         };
         EndpointSet {
             rest: parse_builtin(rest),
+            identity_rest: parse_builtin(LIVE_REST),
             user_websocket: parse_builtin(user),
             market_data_websocket: parse_builtin(MARKET_DATA_WS),
             replay_websocket: parse_builtin(REPLAY_WS),
@@ -47,6 +49,7 @@ impl Environment {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EndpointSet {
     rest: Url,
+    identity_rest: Url,
     user_websocket: Url,
     market_data_websocket: Url,
     replay_websocket: Url,
@@ -55,6 +58,7 @@ pub struct EndpointSet {
 impl EndpointSet {
     /// Validates a custom endpoint set.
     ///
+    /// Every REST operation, `GET /auth/me` included, uses the `rest` URL given here.
     /// Custom plaintext URLs are accepted only for exact loopback hosts so
     /// deterministic local fixtures do not weaken production transport.
     ///
@@ -68,8 +72,10 @@ impl EndpointSet {
         market_data_websocket: &str,
         replay_websocket: &str,
     ) -> Result<Self, ConfigError> {
+        let rest = validate_url("REST", rest, UrlKind::Rest)?;
         Ok(Self {
-            rest: validate_url("REST", rest, UrlKind::Rest)?,
+            identity_rest: rest.clone(),
+            rest,
             user_websocket: validate_url("user WebSocket", user_websocket, UrlKind::WebSocket)?,
             market_data_websocket: validate_url(
                 "market-data WebSocket",
@@ -85,9 +91,21 @@ impl EndpointSet {
     }
 
     /// Returns the REST base URL.
+    ///
+    /// The built-in demo set sends every operation here except `GET /auth/me`,
+    /// which Tradovate answers only on its live host, for demo sessions too.
     #[must_use]
     pub const fn rest(&self) -> &Url {
         &self.rest
+    }
+
+    /// Returns the base URL that serves one REST operation.
+    pub(crate) fn rest_for(&self, endpoint: &str) -> &Url {
+        if endpoint == IDENTITY_ENDPOINT {
+            &self.identity_rest
+        } else {
+            &self.rest
+        }
     }
 
     /// Returns the user-data WebSocket URL.
@@ -188,6 +206,43 @@ mod tests {
             REPLAY_WS,
         );
         assert!(matches!(result, Err(ConfigError::InsecureUrl { .. })));
+    }
+
+    #[test]
+    fn demo_sends_only_the_identity_request_to_the_live_host() {
+        let demo = Environment::Demo.endpoints();
+
+        assert_eq!(
+            demo.rest_for("/auth/me").as_str(),
+            "https://live.tradovateapi.com/v1"
+        );
+        for endpoint in [
+            "/auth/accesstokenrequest",
+            "/auth/renewaccesstoken",
+            "/account/list",
+            "/order/placeorder",
+        ] {
+            assert_eq!(
+                demo.rest_for(endpoint).as_str(),
+                "https://demo.tradovateapi.com/v1",
+                "{endpoint}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_custom_set_serves_the_identity_request_from_its_own_rest_url() {
+        let custom = EndpointSet::custom(
+            "http://127.0.0.1:8080/v1",
+            "ws://127.0.0.1:8081/v1/websocket",
+            "ws://127.0.0.1:8082/v1/websocket",
+            "ws://127.0.0.1:8083/v1/websocket",
+        );
+
+        assert_eq!(
+            custom.map(|set| set.rest_for("/auth/me").to_string()).ok(),
+            Some("http://127.0.0.1:8080/v1".to_owned())
+        );
     }
 
     #[test]

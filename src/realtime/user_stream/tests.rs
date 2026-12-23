@@ -152,6 +152,25 @@ fn props_accepts_singleton_and_batch_wrappers_with_typed_entities() {
 }
 
 #[test]
+fn a_sign_in_statistics_delta_leaves_the_stream_continuous() {
+    let delta = raw(
+        r#"{"entityType":"userSessionStats","eventType":"Updated","entity":{
+        "id":7,"lastSessionTime":"2026-08-21T00:00:00Z","failedPasswords":0}}"#,
+    );
+
+    let decoded = decode::properties(Some(&delta));
+
+    assert!(matches!(
+        &decoded,
+        Ok(UserStreamEvent::Properties(events))
+            if matches!(events[0].entities(),
+                UserEntityBatch::UserSessionStats(values) if *values[0].failed_passwords() == 0)
+    ));
+    let payload = decoded.map(crate::realtime::RealtimeEventPayload::User);
+    assert!(payload.is_ok_and(|payload| !payload.requires_resync()));
+}
+
+#[test]
 fn props_events_above_the_former_fixed_cap_decode_fully() {
     let events = (0..4_100)
         .map(|index| format!(r#"{{"entityType":"future{index}","eventType":"F","entity":{{}}}}"#))

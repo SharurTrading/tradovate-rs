@@ -13,7 +13,7 @@ use crate::api::current::users::{
     ContractGroup, ContractMaturity, Currency, Exchange, ExecutionReport, Fill, FillFee, FillPair,
     MarginSnapshot, Order, OrderStrategy, OrderStrategyLink, OrderStrategyType, OrderVersion,
     Position, Product, Property, SpreadDefinition, User, UserAccountAutoLiq, UserPlugin,
-    UserPromoCode, UserProperty, UserReadStatus,
+    UserPromoCode, UserProperty, UserReadStatus, UserSessionStats,
 };
 use crate::realtime::bounded::{self, BoundedMap, BoundedVec, DecodeError};
 use crate::realtime::{
@@ -244,6 +244,9 @@ fn decode_entity(name: &str, raw: &RawValue) -> Result<UserEntityBatch, Realtime
         }
         "orderStrategyType" => {
             decode_one_or_many::<OrderStrategyType>(raw).map(UserEntityBatch::OrderStrategyTypes)
+        }
+        "userSessionStats" => {
+            decode_one_or_many::<UserSessionStats>(raw).map(UserEntityBatch::UserSessionStats)
         }
         "OtherEnvAdminAlertSignal" => decode_one_or_many::<OtherEnvironmentAdminAlertSignal>(raw)
             .map(|values| {
