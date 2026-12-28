@@ -61,6 +61,14 @@ success/rejection evidence have been reviewed. Public typed realtime coverage, i
 documented gaps, and recovery responsibilities are tracked separately from the REST
 manifest.
 
+### Chart timing
+
+`ChartSubscription::mode()` identifies real-time or delayed delivery.
+`BarPacket::status()` distinguishes stored bars, a bar still in progress when
+history ends, and live updates. Both values can be `Unknown`. A live update
+can belong to a delayed feed. The two subscription IDs can be equal, and
+`ChartPacket::EndOfHistory` ends a page without declaring a bar closed.
+
 ## Design goals
 
 - Standalone provider client with no dependency on SHARUR or another consumer.

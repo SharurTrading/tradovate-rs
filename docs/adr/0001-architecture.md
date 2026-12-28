@@ -217,8 +217,9 @@ filter/sharding combinations before spawning the actor. Typed bootstrap and `pro
 deltas, including `OtherEnvAdminAlertSignal`, reuse current REST entity models.
 Quote, depth, histogram, regular-bar, and compact-tick events use exact
 `Decimal` values; chart requests validate their cross-field invariants and retain
-distinct historical and realtime IDs. Raw JSON exists only inside bounded private
-decoders and never crosses the public event boundary.
+separately typed historical and realtime IDs even when their values coincide.
+Raw JSON exists only inside bounded private decoders and never crosses the
+public event boundary.
 
 The current Partner documentation does not define a completion marker for B2B
 `splitResponses: true`, nor the replay `clock` payload or replay control protocol.

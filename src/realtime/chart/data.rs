@@ -179,15 +179,36 @@ impl Bar {
     }
 }
 
+/// The status of a regular bar batch, independent of feed timing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum BarStatus {
+    /// Bars replayed from storage (`"db"`).
+    Stored,
+    /// The bar still forming at the end of history (`"s"`).
+    InProgress,
+    /// Live updates (the empty string). This does not imply a closed bar.
+    Live,
+    /// The status is absent, null, or unrecognized.
+    Unknown,
+}
+
 /// One regular-bar chart packet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BarPacket {
+    pub(super) status: BarStatus,
     pub(super) subscription_id: ChartSubscriptionId,
     pub(super) trade_date: TradeDate,
     pub(super) bars: Box<[Bar]>,
 }
 
 impl BarPacket {
+    /// Returns the provider's batch status without inferring it from packet order.
+    #[must_use]
+    pub const fn status(&self) -> BarStatus {
+        self.status
+    }
+
     /// Returns the source subscription.
     #[must_use]
     pub const fn subscription_id(&self) -> ChartSubscriptionId {
@@ -307,7 +328,7 @@ pub enum ChartPacket {
     Bars(BarPacket),
     /// Reconstructed compact ticks.
     Ticks(TickPacket),
-    /// Historical delivery is complete for a subscription.
+    /// One historical page has ended. This marker says nothing about bar closure.
     EndOfHistory(ChartSubscriptionId),
 }
 

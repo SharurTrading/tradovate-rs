@@ -33,11 +33,20 @@ Official Tradovate sources reviewed on 2026-09-09:
   one synchronization request per authenticated generation is retained. Failed
   bootstrap/penalty setup still terminates without automatic retry.
 - [Market-data request reference](https://partner.tradovate.com/overview/core-concepts/web-sockets/market-data/market-data-request-reference):
-  quote/DOM/histogram subscriptions use explicit symbols or contract IDs; chart
-  cancellation requires the allocated realtime ID. Its contradictory historical-ID
-  parameter comment remains documented in the chart module.
+  quote/DOM/histogram subscriptions use explicit symbols or contract IDs.
 - [Rate limits](https://partner.tradovate.com/overview/core-concepts/rate-limits):
   authenticated budgets and full penalty/429 cooldowns remain shared and unchanged.
+
+We checked the chart metadata against both Partner guides on 2026-12-28.
+
+- The [chart request reference](https://partner.ninjatrader.com/connect/overview/core-concepts/web-sockets/market-data/market-data-request-reference#get-chart)
+  defines the acknowledgement's `mode` and permits either ID for cancellation.
+  The client takes the generation-bound realtime ID.
+- The [charting guide](https://partner.ninjatrader.com/connect/overview/core-concepts/web-sockets/market-data/charting-best-practices)
+  shows equal historical and realtime IDs. A bar packet's `s` describes its
+  batch independently of the subscription mode and page boundary. Only an
+  explicit empty string denotes live updates. Missing, null and unfamiliar
+  strings carry unknown meaning. Non-string, non-null values are malformed.
 
 The public connection already represents exactly one socket generation. This change
 preserves that ownership model. There is no Connect-intent supervisor, automatic

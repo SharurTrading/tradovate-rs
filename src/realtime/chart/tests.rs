@@ -202,3 +202,45 @@ fn raw(value: &str) -> Box<RawValue> {
     };
     raw
 }
+
+#[test]
+fn absent_bar_status_is_distinct_from_an_empty_live_tag() {
+    let payload = raw(r#"{"charts":[
+        {"id":31,"td":20260821,"bars":[]},
+        {"id":31,"s":null,"td":20260821,"bars":[]},
+        {"id":31,"s":"future","td":20260821,"bars":[]},
+        {"id":31,"s":"","td":20260821,"bars":[]}
+    ]}"#);
+    let event = decode::event(Some(&payload)).unwrap_or_else(|e| panic!("chart: {e}"));
+    let statuses = event
+        .packets()
+        .iter()
+        .map(|packet| match packet {
+            ChartPacket::Bars(packet) => packet.status(),
+            _ => panic!("expected bar packets"),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        statuses,
+        [
+            BarStatus::Unknown,
+            BarStatus::Unknown,
+            BarStatus::Unknown,
+            BarStatus::Live
+        ]
+    );
+}
+
+#[test]
+fn malformed_chart_metadata_is_rejected() {
+    let subscription = r#"{"mode":false,"historicalId":31,"realtimeId":31}"#;
+    assert!(serde_json::from_str::<WireSubscription>(subscription).is_err());
+    let payload = raw(r#"{"charts":[{"id":31,"s":1,"td":20260821,"bars":[]}]}"#);
+    assert!(matches!(
+        decode::event(Some(&payload)),
+        Err(RealtimeError::InvalidEvent {
+            reason: RealtimePayloadError::Malformed,
+            ..
+        })
+    ));
+}

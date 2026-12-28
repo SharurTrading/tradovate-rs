@@ -25,9 +25,10 @@ mod user_stream;
 mod user_sync;
 
 pub use chart::{
-    Bar, BarPacket, ChartDescription, ChartElementUnit, ChartEvent, ChartPacket, ChartRequest,
-    ChartRequestBuilder, ChartSubscription, ChartSubscriptionId, ChartTimeRange,
-    ChartUnderlyingType, HistoricalChartId, RealtimeChartId, Tick, TickId, TickPacket,
+    Bar, BarPacket, BarStatus, ChartDescription, ChartElementUnit, ChartEvent, ChartMode,
+    ChartPacket, ChartRequest, ChartRequestBuilder, ChartSubscription, ChartSubscriptionId,
+    ChartTimeRange, ChartUnderlyingType, HistoricalChartId, RealtimeChartId, Tick, TickId,
+    TickPacket,
 };
 pub use codec::{Error as CodecError, RequestId};
 pub(crate) use codec::{Event, FrameCodec, Response, ServerFrame, ServerMessage};

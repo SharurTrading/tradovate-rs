@@ -3,10 +3,11 @@
 
 //! Validated chart requests and exact regular/tick packet types.
 //!
-//! Contract reviewed 2026-08-21 against the current Partner market-data request
-//! reference and tick-chart guide:
-//! <https://partner.tradovate.com/overview/core-concepts/web-sockets/market-data/market-data-request-reference>
-//! and <https://partner.tradovate.com/overview/core-concepts/web-sockets/market-data/tick-charts>.
+//! Chart acknowledgement and packet metadata reviewed 2026-12-28 against
+//! <https://partner.ninjatrader.com/connect/overview/core-concepts/web-sockets/market-data/market-data-request-reference#get-chart>
+//! and <https://partner.ninjatrader.com/connect/overview/core-concepts/web-sockets/market-data/charting-best-practices>.
+//! Compact ticks reviewed 2026-08-21 against
+//! <https://partner.tradovate.com/overview/core-concepts/web-sockets/market-data/tick-charts>.
 
 mod data;
 pub(super) mod decode;
@@ -17,7 +18,7 @@ use serde::Deserialize;
 use super::{RealtimeError, RealtimeSession};
 
 pub use data::{
-    Bar, BarPacket, ChartEvent, ChartPacket, ChartSubscriptionId, HistoricalChartId,
+    Bar, BarPacket, BarStatus, ChartEvent, ChartPacket, ChartSubscriptionId, HistoricalChartId,
     RealtimeChartId, Tick, TickId, TickPacket,
 };
 pub use request::{
@@ -25,14 +26,36 @@ pub use request::{
     ChartUnderlyingType,
 };
 
-/// The two provider IDs allocated for one chart request.
+/// Feed timing reported by a chart acknowledgement.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ChartMode {
+    /// The provider reports real-time data.
+    RealTime,
+    /// The provider reports delayed data.
+    Delayed,
+    /// The mode is absent, null, or unrecognized.
+    Unknown,
+}
+
+/// The feed mode and generation-bound IDs for one chart request.
+///
+/// The IDs may carry the same integer. Use [`BarPacket::status`] to
+/// distinguish the provider's bar batches.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ChartSubscription {
+    mode: ChartMode,
     historical_id: HistoricalChartId,
     realtime_id: RealtimeChartId,
 }
 
 impl ChartSubscription {
+    /// Returns the provider's feed mode, independent of either stream ID.
+    #[must_use]
+    pub const fn mode(self) -> ChartMode {
+        self.mode
+    }
+
     /// Returns the historical stream ID.
     #[must_use]
     pub const fn historical_id(self) -> HistoricalChartId {
@@ -49,6 +72,7 @@ impl ChartSubscription {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WireSubscription {
+    mode: Option<String>,
     historical_id: i64,
     realtime_id: i64,
 }
@@ -79,6 +103,11 @@ impl RealtimeSession {
             }
         })?;
         Ok(ChartSubscription {
+            mode: match wire.mode.as_deref() {
+                Some("RealTime") => ChartMode::RealTime,
+                Some("Delayed") => ChartMode::Delayed,
+                _ => ChartMode::Unknown,
+            },
             historical_id: HistoricalChartId::from_wire(wire.historical_id, self.connection_id())?,
             realtime_id: RealtimeChartId::from_wire(wire.realtime_id, self.connection_id())?,
         })
@@ -86,9 +115,8 @@ impl RealtimeSession {
 
     /// Cancels a realtime chart subscription.
     ///
-    /// The current Partner prose requires `realtimeId`; its parameter comment
-    /// inconsistently says historical ID. This API accepts only the typed
-    /// realtime ID and records the discrepancy for staging verification.
+    /// The provider accepts either ID. This method takes the typed realtime
+    /// ID and checks it belongs to this socket generation.
     ///
     /// # Errors
     ///
