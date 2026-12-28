@@ -65,8 +65,9 @@ manifest.
 
 `ChartSubscription::mode()` identifies real-time or delayed delivery.
 `BarPacket::status()` distinguishes stored bars, a bar still in progress when
-history ends, and live updates. Both values can be `Unknown`. A live update
-can belong to a delayed feed. The two subscription IDs can be equal, and
+history ends, and live updates. Missing or null fields are `Unspecified`.
+Unrecognized codes remain available in `Unknown(ProviderCode)`. A live
+update can belong to a delayed feed. Both subscription IDs can be equal.
 `ChartPacket::EndOfHistory` ends a page without declaring a bar closed.
 
 ## Design goals

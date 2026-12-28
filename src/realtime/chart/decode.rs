@@ -154,11 +154,15 @@ fn bar_packet(raw: &RawValue) -> Result<BarPacket, RealtimeError> {
         .collect::<Vec<_>>();
     Ok(BarPacket {
         subscription_id,
-        status: match wire.s.as_deref() {
-            Some("db") => BarStatus::Stored,
-            Some("s") => BarStatus::InProgress,
-            Some("") => BarStatus::Live,
-            _ => BarStatus::Unknown,
+        status: match wire.s {
+            None => BarStatus::Unspecified,
+            Some(value) if value == "db" => BarStatus::Stored,
+            Some(value) if value == "s" => BarStatus::InProgress,
+            Some(value) if value.is_empty() => BarStatus::Live,
+            Some(value) => BarStatus::Unknown(
+                ProviderCode::from_wire(value)
+                    .ok_or_else(|| invalid(RealtimePayloadError::InvalidValue))?,
+            ),
         },
         trade_date: compact_trade_date(wire.td)?,
         bars: bars.into_boxed_slice(),

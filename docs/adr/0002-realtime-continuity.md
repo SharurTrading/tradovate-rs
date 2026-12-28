@@ -45,8 +45,10 @@ We checked the chart metadata against both Partner guides on 2026-12-28.
 - The [charting guide](https://partner.ninjatrader.com/connect/overview/core-concepts/web-sockets/market-data/charting-best-practices)
   shows equal historical and realtime IDs. A bar packet's `s` describes its
   batch independently of the subscription mode and page boundary. Only an
-  explicit empty string denotes live updates. Missing, null and unfamiliar
-  strings carry unknown meaning. Non-string, non-null values are malformed.
+  explicit empty string denotes live updates. Missing and null fields are
+  unspecified. Unfamiliar tags retain their bounded provider codes, so
+  callers can distinguish them without assuming a meaning. Invalid codes
+  and non-string, non-null values are malformed.
 
 The public connection already represents exactly one socket generation. This change
 preserves that ownership model. There is no Connect-intent supervisor, automatic

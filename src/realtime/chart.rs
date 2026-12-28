@@ -15,7 +15,7 @@ mod request;
 
 use serde::Deserialize;
 
-use super::{RealtimeError, RealtimeSession};
+use super::{ProviderCode, RealtimeError, RealtimeSession};
 
 pub use data::{
     Bar, BarPacket, BarStatus, ChartEvent, ChartPacket, ChartSubscriptionId, HistoricalChartId,
@@ -27,22 +27,24 @@ pub use request::{
 };
 
 /// Feed timing reported by a chart acknowledgement.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum ChartMode {
     /// The provider reports real-time data.
     RealTime,
     /// The provider reports delayed data.
     Delayed,
-    /// The mode is absent, null, or unrecognized.
-    Unknown,
+    /// The provider omitted the mode or sent null.
+    Unspecified,
+    /// A bounded provider code with unknown timing.
+    Unknown(ProviderCode),
 }
 
 /// The feed mode and generation-bound IDs for one chart request.
 ///
 /// The IDs may carry the same integer. Use [`BarPacket::status`] to
 /// distinguish the provider's bar batches.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartSubscription {
     mode: ChartMode,
     historical_id: HistoricalChartId,
@@ -52,19 +54,19 @@ pub struct ChartSubscription {
 impl ChartSubscription {
     /// Returns the provider's feed mode, independent of either stream ID.
     #[must_use]
-    pub const fn mode(self) -> ChartMode {
-        self.mode
+    pub const fn mode(&self) -> &ChartMode {
+        &self.mode
     }
 
     /// Returns the historical stream ID.
     #[must_use]
-    pub const fn historical_id(self) -> HistoricalChartId {
+    pub const fn historical_id(&self) -> HistoricalChartId {
         self.historical_id
     }
 
     /// Returns the realtime stream ID required for cancellation.
     #[must_use]
-    pub const fn realtime_id(self) -> RealtimeChartId {
+    pub const fn realtime_id(&self) -> RealtimeChartId {
         self.realtime_id
     }
 }
@@ -103,10 +105,15 @@ impl RealtimeSession {
             }
         })?;
         Ok(ChartSubscription {
-            mode: match wire.mode.as_deref() {
-                Some("RealTime") => ChartMode::RealTime,
-                Some("Delayed") => ChartMode::Delayed,
-                _ => ChartMode::Unknown,
+            mode: match wire.mode {
+                None => ChartMode::Unspecified,
+                Some(value) if value == "RealTime" => ChartMode::RealTime,
+                Some(value) if value == "Delayed" => ChartMode::Delayed,
+                Some(value) => ChartMode::Unknown(ProviderCode::from_wire(value).ok_or(
+                    RealtimeError::InvalidTypedResponse {
+                        operation: "md/getChart",
+                    },
+                )?),
             },
             historical_id: HistoricalChartId::from_wire(wire.historical_id, self.connection_id())?,
             realtime_id: RealtimeChartId::from_wire(wire.realtime_id, self.connection_id())?,

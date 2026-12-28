@@ -180,7 +180,7 @@ impl Bar {
 }
 
 /// The status of a regular bar batch, independent of feed timing.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum BarStatus {
     /// Bars replayed from storage (`"db"`).
@@ -189,8 +189,10 @@ pub enum BarStatus {
     InProgress,
     /// Live updates (the empty string). This does not imply a closed bar.
     Live,
-    /// The status is absent, null, or unrecognized.
-    Unknown,
+    /// The provider omitted the status or sent null.
+    Unspecified,
+    /// A bounded provider code with unknown status.
+    Unknown(ProviderCode),
 }
 
 /// One regular-bar chart packet.
@@ -205,8 +207,8 @@ pub struct BarPacket {
 impl BarPacket {
     /// Returns the provider's batch status without inferring it from packet order.
     #[must_use]
-    pub const fn status(&self) -> BarStatus {
-        self.status
+    pub const fn status(&self) -> &BarStatus {
+        &self.status
     }
 
     /// Returns the source subscription.

@@ -11,7 +11,10 @@ This project is pre-release. No release entries have been published.
 
 - Expose chart feed timing through `ChartSubscription::mode()` and the status
   of each bar batch through `BarPacket::status()`. Equality now includes these
-  fields. Missing, null and unrecognized tags produce `Unknown`.
+  fields. Missing and null tags produce `Unspecified`. Unrecognized tags
+  retain a bounded `ProviderCode` in `Unknown`. `ChartSubscription` now owns
+  its mode and no longer implements `Copy`. Borrow it to access its fields
+  or use `clone()` when another owned value is needed.
 - Send `GET /auth/me` to the live REST host for the built-in demo endpoints. The
   demo host now refuses it, for demo sessions too. All other demo operations stay
   on the demo host.

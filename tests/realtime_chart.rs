@@ -40,8 +40,8 @@ async fn chart_mode_and_bar_status_remain_distinct_with_one_subscription_id() {
         .get_chart(&request)
         .await
         .unwrap_or_else(|e| panic!("chart: {e}"));
-    assert_eq!(delayed.mode(), ChartMode::Delayed);
-    assert_eq!(realtime.mode(), ChartMode::RealTime);
+    assert_eq!(delayed.mode(), &ChartMode::Delayed);
+    assert_eq!(realtime.mode(), &ChartMode::RealTime);
     let RealtimeEventPayload::Chart(chart) = event(&mut connection).await.into_payload() else {
         panic!("missing chart");
     };
@@ -56,9 +56,9 @@ async fn chart_mode_and_bar_status_remain_distinct_with_one_subscription_id() {
     };
     assert_eq!(*end, realtime.historical_id().subscription_id());
     assert_eq!(*end, realtime.realtime_id().subscription_id());
-    assert_eq!(stored.status(), BarStatus::Stored);
-    assert_eq!(forming.status(), BarStatus::InProgress);
-    assert_eq!(live.status(), BarStatus::Live);
+    assert_eq!(stored.status(), &BarStatus::Stored);
+    assert_eq!(forming.status(), &BarStatus::InProgress);
+    assert_eq!(live.status(), &BarStatus::Live);
     for packet in [stored, forming, live] {
         assert_eq!(packet.subscription_id(), *end);
     }
@@ -68,14 +68,23 @@ async fn chart_mode_and_bar_status_remain_distinct_with_one_subscription_id() {
             .await
             .is_ok()
     );
-    for _ in 0..3 {
+    let mut unclassified = Vec::new();
+    for _ in 0..4 {
         let chart = connection
             .get_chart(&request)
             .await
             .unwrap_or_else(|e| panic!("chart: {e}"));
-        assert_eq!(chart.mode(), ChartMode::Unknown);
         assert!(connection.cancel_chart(chart.realtime_id()).await.is_ok());
+        unclassified.push(chart);
     }
+    assert_eq!(unclassified[0].mode(), &ChartMode::Unspecified);
+    assert_eq!(unclassified[1].mode(), &ChartMode::Unspecified);
+    assert!(
+        matches!(unclassified[2].mode(), ChartMode::Unknown(code) if code.as_str() == "Realtime")
+    );
+    assert!(
+        matches!(unclassified[3].mode(), ChartMode::Unknown(code) if code.as_str() == "NewMode")
+    );
     assert!(connection.shutdown().await.is_ok());
     assert!(server.await.is_ok());
 }
@@ -87,6 +96,7 @@ async fn serve_charts(socket: &mut Socket) {
         (6, ""),
         (8, r#""mode":null,"#),
         (10, r#""mode":"Realtime","#),
+        (12, r#""mode":"NewMode","#),
     ] {
         assert!(
             text(socket)
