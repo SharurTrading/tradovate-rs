@@ -920,6 +920,64 @@ class Generator:
             ])
         return "".join(lines)
 
+    def _observed_reason(self, schema: dict[str, Any], owner: str) -> tuple[str, str, str, str]:
+        # Additional properties remain observations only. The pinned command
+        # defines both the wire key and its vocabulary, never a status guarantee.
+        request = self.schemas["SetAdminAutoLiqAction"]["properties"]
+        wire = next(key for key, value in request.items()
+                    if ref_name(value) == "SetAdminAutoLiqActionAdminActionReasonCode")
+        if wire in schema["properties"] or schema.get("additionalProperties", True) is not True:
+            raise ValueError("review AccountRiskStatus additional property policy")
+        kind, _ = self.schema_type(request[wire], owner, "SetAdminAutoLiqAction", wire)
+        field = f"observed_{snake(wire)}"
+        member = f"""
+            #[serde(rename = "{wire}", default, skip_serializing)]
+            {field}: ObservedReason,
+        """
+        getter = f"""
+            /// The extra `{wire}` property if observed, outside the declared
+            /// status schema. Missing, null or malformed values supply no reason.
+            /// A valid code contains 1 to 128 UTF-8 bytes without surrounding
+            /// whitespace or control characters. The observation is omitted on
+            /// serialization and cannot be set by the builder.
+            #[must_use]
+            pub fn {field}(&self) -> Option<&{kind}> {{
+                self.{field}.0.as_ref()
+            }}
+        """
+        wrapper = f"""
+            #[derive(Clone, Default)]
+            struct ObservedReason(Option<{kind}>);
+
+            impl std::fmt::Debug for ObservedReason {{
+                fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {{
+                    formatter.write_str("ObservedReason(...)")
+                }}
+            }}
+
+            impl<'de> serde::Deserialize<'de> for ObservedReason {{
+                fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {{
+                    const MAX_CODE_BYTES: usize = 128;
+                    #[derive(serde::Deserialize)]
+                    #[serde(untagged)]
+                    enum Extra {{
+                        Code({kind}),
+                        Invalid(serde::de::IgnoredAny),
+                    }}
+                    let Extra::Code(code) = Extra::deserialize(deserializer)? else {{
+                        return Ok(Self(None));
+                    }};
+                    let text = code.as_str();
+                    if text.is_empty() || text.len() > MAX_CODE_BYTES || text.trim() != text
+                        || text.chars().any(char::is_control) {{
+                        return Ok(Self(None));
+                    }}
+                    Ok(Self(Some(code)))
+                }}
+            }}
+        """
+        return wrapper + "\n", member, getter + "\n", f"{field}: ObservedReason::default(),\n"
+
     def _render_struct(
         self,
         name: str,
@@ -955,7 +1013,13 @@ class Generator:
             if name in INCOMPLETE_COMPONENT_SCHEMAS
             else f"/// Current wire model `{name}`.\n"
         )
+        wrapper, observed_member, observed_getter, observed_default = (
+            self._observed_reason(schema, owner)
+            if name == "AccountRiskStatus"
+            else ("", "", "", "")
+        )
         lines = [
+            wrapper,
             model_doc,
             (
                 "#[derive(Clone, Debug, serde::Deserialize)]\n"
@@ -974,7 +1038,7 @@ class Generator:
             lines.extend(self._field_attributes(field))
             rust_type = field["type"] if field["required"] else f"Option<{field['type']}>"
             lines.append(f"    {field['name']}: {rust_type},\n")
-        lines.extend(["}\n\n", f"impl {name} {{\n"])
+        lines.extend([observed_member, "}\n\n", f"impl {name} {{\n", observed_getter])
         validate_required = name in self.request_schemas if validate_required is None else validate_required
         for field in fields:
             lines.extend(self._render_getter(field))
@@ -1028,6 +1092,7 @@ class Generator:
                     "        }\n",
                 ])
         lines.append(f"        Ok({name} {{\n")
+        lines.append(observed_default)
         for field in fields:
             if field["required"]:
                 lines.append(f"            {field['name']},\n")

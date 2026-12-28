@@ -215,6 +215,12 @@ to `Decimal`; provider identities are validated newtypes; request secrets have
 redacted `Debug` and no public getter; and response enums preserve unknown provider
 values while refusing to serialize those unknown values back into a request.
 
+`AccountRiskStatus::observed_admin_action_reason_code()` reads an optional
+[additional property](docs/adr/0003-account-risk-reason.md) when a status
+includes it. The published status schema makes no guarantee of a reason.
+The observation uses the existing action code vocabulary, is redacted in
+debug output and is omitted when serializing the status.
+
 Generated query methods do not own transport policy. GET and safe POST queries use
 the bounded query path. A state-changing operation becomes callable only through a
 reviewed handwritten path with single-attempt mutation policy and endpoint-specific

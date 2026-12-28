@@ -9,6 +9,9 @@ This project is pre-release. No release entries have been published.
 
 ## 0.4.0 (unreleased)
 
+- Preserve an optional additional action reason code on account risk status
+  reads. The observation has no builder setter and never serializes.
+
 - Expose chart feed timing through `ChartSubscription::mode()` and the status
   of each bar batch through `BarPacket::status()`. Equality now includes these
   fields. Missing and null tags produce `Unspecified`. Unrecognized tags
