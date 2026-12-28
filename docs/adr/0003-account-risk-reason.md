@@ -19,8 +19,10 @@ contribute to mutation success. Both absence and null mean no observation.
 A present code must contain 1 to 128 UTF-8 bytes with no surrounding whitespace
 or control characters. Unknown values within those bounds remain available
 as `Unknown`. Invalid extras leave the status intact without a reason.
-Duplicate keys are ambiguous and fail decoding. The response and stream
-limits still apply during decoding.
+Only a quoted JSON scalar small enough to encode a bounded code is
+decoded. A nested collection stays a single raw token under the transport
+byte limit so its members cannot expand into an unbounded tree. Duplicate
+keys are ambiguous and fail decoding.
 
 Generation refuses a declared field of the same name or a restriction on
 additional properties until the compatibility decision is reviewed. This

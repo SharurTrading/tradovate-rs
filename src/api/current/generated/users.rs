@@ -929,13 +929,18 @@ impl std::fmt::Debug for ObservedReason {
 impl<'de> serde::Deserialize<'de> for ObservedReason {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         const MAX_CODE_BYTES: usize = 128;
-        #[derive(serde::Deserialize)]
-        #[serde(untagged)]
-        enum Extra {
-            Code(super::risks::SetAdminAutoLiqActionAdminActionReasonCode),
-            Invalid(serde::de::IgnoredAny),
+        // A JSON escape can use six bytes per decoded ASCII byte.
+        const MAX_TOKEN_BYTES: usize = 6 * MAX_CODE_BYTES + 2;
+        // Skip unrelated collections without decoding their members.
+        let raw =
+            <Box<serde_json::value::RawValue> as serde::Deserialize>::deserialize(deserializer)?;
+        let token = raw.get();
+        if token.len() > MAX_TOKEN_BYTES || !token.starts_with('"') {
+            return Ok(Self(None));
         }
-        let Extra::Code(code) = Extra::deserialize(deserializer)? else {
+        let Ok(code) =
+            serde_json::from_str::<super::risks::SetAdminAutoLiqActionAdminActionReasonCode>(token)
+        else {
             return Ok(Self(None));
         };
         let text = code.as_str();
