@@ -41,7 +41,8 @@ struct PacketHeader {
 struct WireBarPacket {
     id: i64,
     s: Option<String>,
-    td: i64,
+    #[serde(default)]
+    td: Option<i64>,
     bars: BoundedVec<WireBar, LIMIT>,
 }
 
@@ -164,7 +165,7 @@ fn bar_packet(raw: &RawValue) -> Result<BarPacket, RealtimeError> {
                     .ok_or_else(|| invalid(RealtimePayloadError::InvalidValue))?,
             ),
         },
-        trade_date: compact_trade_date(wire.td)?,
+        trade_date: wire.td.map(compact_trade_date).transpose()?,
         bars: bars.into_boxed_slice(),
     })
 }

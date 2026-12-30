@@ -123,9 +123,45 @@ fn regular_bar_packet_is_exact_and_typed() {
     let [ChartPacket::Bars(packet)] = event.packets() else {
         panic!("fixture must contain one bar packet");
     };
-    assert_eq!(packet.trade_date().year(), 2026);
+    assert_eq!(
+        packet.trade_date().map(crate::realtime::TradeDate::year),
+        Some(2026)
+    );
     assert_eq!(packet.bars().len(), 1);
     assert_eq!(packet.bars()[0].offer_volume().to_string(), "5.625");
+}
+
+#[test]
+fn daily_bar_packet_without_trade_date_and_minute_timestamp_decodes() {
+    let raw_daily = raw(r#"{"charts":[{"id":615590,"s":"db","bars":[{
+          "timestamp":"2026-12-24T00:00Z","open":28217.25,"high":28390.25,"low":28057.25,"close":28247.25,
+          "upVolume":573868,"downVolume":578007,"upTicks":519623,"downTicks":523871,
+          "histogram":{},"bidVolume":576623,"offerVolume":575252}]},{"id":615590,"eoh":true}]}"#);
+    let Ok(event) = decode::event(Some(&raw_daily)) else {
+        panic!("daily bar packet without td must decode");
+    };
+    let [ChartPacket::Bars(packet), ChartPacket::EndOfHistory(id)] = event.packets() else {
+        panic!("expected daily bar packet followed by end of history");
+    };
+    assert_eq!(id.get(), 615_590);
+    assert_eq!(packet.status(), &BarStatus::Stored);
+    assert_eq!(packet.trade_date(), None);
+    assert_eq!(packet.bars().len(), 1);
+    assert_eq!(
+        packet.bars()[0].timestamp().to_string(),
+        "2026-12-24T00:00:00Z"
+    );
+    assert_eq!(packet.bars()[0].open().to_string(), "28217.25");
+
+    // An explicitly malformed td still fails closed.
+    let bad_td = raw(r#"{"charts":[{"id":9,"td":0,"bars":[]}]}"#);
+    assert!(matches!(
+        decode::event(Some(&bad_td)),
+        Err(RealtimeError::InvalidEvent {
+            reason: RealtimePayloadError::InvalidValue,
+            ..
+        })
+    ));
 }
 
 #[test]

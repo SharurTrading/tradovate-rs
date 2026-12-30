@@ -200,7 +200,7 @@ pub enum BarStatus {
 pub struct BarPacket {
     pub(super) status: BarStatus,
     pub(super) subscription_id: ChartSubscriptionId,
-    pub(super) trade_date: TradeDate,
+    pub(super) trade_date: Option<TradeDate>,
     pub(super) bars: Box<[Bar]>,
 }
 
@@ -216,9 +216,9 @@ impl BarPacket {
     pub const fn subscription_id(&self) -> ChartSubscriptionId {
         self.subscription_id
     }
-    /// Returns the packet trade date.
+    /// Returns the packet trade date when supplied (omitted on multi-day daily bar packets).
     #[must_use]
-    pub const fn trade_date(&self) -> TradeDate {
+    pub const fn trade_date(&self) -> Option<TradeDate> {
         self.trade_date
     }
     /// Returns bars in provider order.
