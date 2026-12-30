@@ -430,3 +430,79 @@ async fn renewal_success_mixed_with_failure_control_invalidates_the_basis_sessio
     renewal.assert_async().await;
     assert!(client.session_info().is_none());
 }
+
+#[tokio::test]
+async fn account_status_keeps_an_observed_action_code_without_echoing_it()
+-> Result<(), Box<dyn std::error::Error>> {
+    use tradovate_client::api::current::{
+        ids::ProviderEntityId,
+        risks::{
+            AccountRiskStatusDependentsQuery, SetAdminAutoLiqActionAdminActionReasonCode as Code,
+        },
+        users::{AccountRiskStatus, AccountRiskStatusAdminAction},
+    };
+
+    let server = MockServer::start_async().await;
+    let client = authenticated_client(&server).await;
+    let status = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/v1/accountRiskStatus/deps")
+                .query_param("masterid", "42");
+            then.status(200).json_body(json!([{
+                "id":42,
+                "adminAction":"LockTradingImmediately",
+                "adminActionReasonCode":"RestrictedRiskRestriction"
+            }]));
+        })
+        .await;
+    let query = AccountRiskStatusDependentsQuery::builder()
+        .masterid(ProviderEntityId::new(42)?)
+        .build()?;
+    let rows = client.account_risk_status_dependents(&query).await?;
+    status.assert_async().await;
+    let [row] = rows.as_slice() else {
+        panic!("one account status")
+    };
+    assert_eq!(
+        row.observed_admin_action_reason_code(),
+        Some(&Code::RestrictedRiskRestriction)
+    );
+    assert_eq!(
+        serde_json::to_value(row)?,
+        json!({"id":42,"adminAction":"LockTradingImmediately"})
+    );
+
+    for absent in [json!({}), json!({"adminActionReasonCode":null})] {
+        let row: AccountRiskStatus = serde_json::from_value(absent)?;
+        assert_eq!(row.observed_admin_action_reason_code(), None);
+    }
+    let future: AccountRiskStatus =
+        serde_json::from_value(json!({"adminActionReasonCode":"NewProviderCode"}))?;
+    assert_eq!(
+        future.observed_admin_action_reason_code(),
+        Some(&Code::Unknown("NewProviderCode".into()))
+    );
+    assert!(!format!("{future:?}").contains("NewProviderCode"));
+    assert_eq!(serde_json::to_value(&future)?, json!({}));
+    for invalid in [
+        json!(""),
+        json!("X".repeat(129)),
+        json!("Code\nValue"),
+        json!("  "),
+        json!(7),
+        json!(["Other"]),
+    ] {
+        let row: AccountRiskStatus = serde_json::from_value(json!({
+            "adminAction":"LockTradingImmediately", "adminActionReasonCode":invalid
+        }))?;
+        assert_eq!(row.observed_admin_action_reason_code(), None);
+        assert_eq!(
+            row.admin_action(),
+            Some(&AccountRiskStatusAdminAction::LockTradingImmediately)
+        );
+    }
+    let duplicate = r#"{"adminActionReasonCode":"Other","adminActionReasonCode":"CloseFraud"}"#;
+    assert!(serde_json::from_str::<AccountRiskStatus>(duplicate).is_err());
+    Ok(())
+}

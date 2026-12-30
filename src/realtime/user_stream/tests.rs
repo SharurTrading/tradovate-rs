@@ -273,3 +273,29 @@ fn raw(value: &str) -> Box<RawValue> {
     };
     raw
 }
+
+#[test]
+fn a_nested_non_code_preserves_the_lock_and_user_stream() {
+    use crate::api::current::users::AccountRiskStatusAdminAction;
+
+    let delta = raw(
+        r#"{"entityType":"accountRiskStatus","eventType":"Updated","entity":{
+          "id":42,"adminAction":"LockTradingImmediately",
+          "adminActionReasonCode":[{"unrelated":[1e999, 7, 8]}]}}"#,
+    );
+
+    let decoded = crate::realtime::bounded::with_limit(1, || decode::properties(Some(&delta)));
+    let Ok(UserStreamEvent::Properties(events)) = &decoded else {
+        panic!("a malformed extra must not discard the status");
+    };
+    let UserEntityBatch::AccountRiskStatuses(rows) = events[0].entities() else {
+        panic!("expected an account status");
+    };
+    assert_eq!(
+        rows[0].admin_action(),
+        Some(&AccountRiskStatusAdminAction::LockTradingImmediately)
+    );
+    assert_eq!(rows[0].observed_admin_action_reason_code(), None);
+    let payload = decoded.map(crate::realtime::RealtimeEventPayload::User);
+    assert!(payload.is_ok_and(|payload| !payload.requires_resync()));
+}

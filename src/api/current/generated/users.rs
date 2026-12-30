@@ -917,6 +917,44 @@ impl<'de> serde::Deserialize<'de> for AccountMarginAccountType {
     }
 }
 
+#[derive(Clone, Default)]
+struct ObservedReason(Option<super::risks::SetAdminAutoLiqActionAdminActionReasonCode>);
+
+impl std::fmt::Debug for ObservedReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("ObservedReason(...)")
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ObservedReason {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        const MAX_CODE_BYTES: usize = 128;
+        // A JSON escape can use six bytes per decoded ASCII byte.
+        const MAX_TOKEN_BYTES: usize = 6 * MAX_CODE_BYTES + 2;
+        // Skip unrelated collections without decoding their members.
+        let raw =
+            <Box<serde_json::value::RawValue> as serde::Deserialize>::deserialize(deserializer)?;
+        let token = raw.get();
+        if token.len() > MAX_TOKEN_BYTES || !token.starts_with('"') {
+            return Ok(Self(None));
+        }
+        let Ok(code) =
+            serde_json::from_str::<super::risks::SetAdminAutoLiqActionAdminActionReasonCode>(token)
+        else {
+            return Ok(Self(None));
+        };
+        let text = code.as_str();
+        if text.is_empty()
+            || text.len() > MAX_CODE_BYTES
+            || text.trim() != text
+            || text.chars().any(char::is_control)
+        {
+            return Ok(Self(None));
+        }
+        Ok(Self(Some(code)))
+    }
+}
+
 /// Current wire model `AccountRiskStatus`.
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 #[non_exhaustive]
@@ -955,9 +993,24 @@ pub struct AccountRiskStatus {
     #[serde(rename = "minNetLiq", default, skip_serializing_if = "Option::is_none")]
     #[serde(with = "crate::decimal::option")]
     min_net_liq: Option<crate::Decimal>,
+
+    #[serde(rename = "adminActionReasonCode", default, skip_serializing)]
+    observed_admin_action_reason_code: ObservedReason,
 }
 
 impl AccountRiskStatus {
+    /// The extra `adminActionReasonCode` property if observed, outside the declared
+    /// status schema. Missing, null or malformed values supply no reason.
+    /// A valid code contains 1 to 128 UTF-8 bytes without surrounding
+    /// whitespace or control characters. The observation is omitted on
+    /// serialization and cannot be set by the builder.
+    #[must_use]
+    pub fn observed_admin_action_reason_code(
+        &self,
+    ) -> Option<&super::risks::SetAdminAutoLiqActionAdminActionReasonCode> {
+        self.observed_admin_action_reason_code.0.as_ref()
+    }
+
     /// Returns wire field `id`.
     #[must_use]
     pub fn id(&self) -> Option<&super::ids::AccountRiskStatusId> {
@@ -1069,6 +1122,7 @@ impl AccountRiskStatusBuilder {
     /// Returns [`crate::api::current::BuildError`] when a required field is absent or invalid.
     pub fn build(self) -> Result<AccountRiskStatus, crate::api::current::BuildError> {
         Ok(AccountRiskStatus {
+            observed_admin_action_reason_code: ObservedReason::default(),
             id: self.id,
             admin_action: self.admin_action,
             admin_timestamp: self.admin_timestamp,

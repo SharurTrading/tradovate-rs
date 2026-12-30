@@ -8,7 +8,8 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use super::{
-    Bar, BarPacket, ChartEvent, ChartPacket, ChartSubscriptionId, Tick, TickId, TickPacket,
+    Bar, BarPacket, BarStatus, ChartEvent, ChartPacket, ChartSubscriptionId, Tick, TickId,
+    TickPacket,
 };
 use crate::Decimal;
 use crate::realtime::bounded::{self, BoundedVec, DecodeError};
@@ -39,7 +40,9 @@ struct PacketHeader {
 #[derive(Deserialize)]
 struct WireBarPacket {
     id: i64,
-    td: i64,
+    s: Option<String>,
+    #[serde(default)]
+    td: Option<i64>,
     bars: BoundedVec<WireBar, LIMIT>,
 }
 
@@ -152,7 +155,17 @@ fn bar_packet(raw: &RawValue) -> Result<BarPacket, RealtimeError> {
         .collect::<Vec<_>>();
     Ok(BarPacket {
         subscription_id,
-        trade_date: compact_trade_date(wire.td)?,
+        status: match wire.s {
+            None => BarStatus::Unspecified,
+            Some(value) if value == "db" => BarStatus::Stored,
+            Some(value) if value == "s" => BarStatus::InProgress,
+            Some(value) if value.is_empty() => BarStatus::Live,
+            Some(value) => BarStatus::Unknown(
+                ProviderCode::from_wire(value)
+                    .ok_or_else(|| invalid(RealtimePayloadError::InvalidValue))?,
+            ),
+        },
+        trade_date: wire.td.map(compact_trade_date).transpose()?,
         bars: bars.into_boxed_slice(),
     })
 }

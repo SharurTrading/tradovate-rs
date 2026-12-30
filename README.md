@@ -61,6 +61,15 @@ success/rejection evidence have been reviewed. Public typed realtime coverage, i
 documented gaps, and recovery responsibilities are tracked separately from the REST
 manifest.
 
+### Chart timing
+
+`ChartSubscription::mode()` identifies real-time or delayed delivery.
+`BarPacket::status()` distinguishes stored bars, a bar still in progress when
+history ends, and live updates. Missing or null fields are `Unspecified`.
+Unrecognized codes remain available in `Unknown(ProviderCode)`. A live
+update can belong to a delayed feed. Both subscription IDs can be equal.
+`ChartPacket::EndOfHistory` ends a page without declaring a bar closed.
+
 ## Design goals
 
 - Standalone provider client with no dependency on SHARUR or another consumer.
@@ -205,6 +214,12 @@ funds, orders, positions, risks, users}`. Financial `number` tokens decode direc
 to `Decimal`; provider identities are validated newtypes; request secrets have
 redacted `Debug` and no public getter; and response enums preserve unknown provider
 values while refusing to serialize those unknown values back into a request.
+
+`AccountRiskStatus::observed_admin_action_reason_code()` reads an optional
+[additional property](docs/adr/0003-account-risk-reason.md) when a status
+includes it. The published status schema makes no guarantee of a reason.
+The observation uses the existing action code vocabulary, is redacted in
+debug output and is omitted when serializing the status.
 
 Generated query methods do not own transport policy. GET and safe POST queries use
 the bounded query path. A state-changing operation becomes callable only through a
